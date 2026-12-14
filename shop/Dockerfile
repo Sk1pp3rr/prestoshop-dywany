@@ -10,3 +10,5 @@ COPY --from=source --chown=www-data:www-data /var/www/html/ /var/www/html/
 # dokładamy Wasz motyw i moduł
 COPY --chown=www-data:www-data shop/themes/classic-fashion /var/www/html/themes/classic-fashion
 COPY --chown=www-data:www-data shop/modules/ps_omnibusprice /var/www/html/modules/ps_omnibusprice
+COPY --chown=www-data:www-data shop/translations/pl-PL /var/www/html/translations/pl-PL
+COPY --chown=www-data:www-data shop/mails/pl /var/www/html/mails/pl
