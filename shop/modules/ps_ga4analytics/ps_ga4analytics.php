@@ -35,7 +35,7 @@ class Ps_Ga4analytics extends Module
     {
         $this->name = 'ps_ga4analytics';
         $this->tab = 'analytics_stats';
-        $this->version = '1.0.0';
+        $this->version = '1.1.0';
         $this->author = 'prestoshop-dywany team';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -62,6 +62,7 @@ class Ps_Ga4analytics extends Module
         return [
             'displayHeader',
             'displayOrderConfirmation',
+            'actionCustomerAccountAdd',
         ];
     }
 
@@ -372,11 +373,12 @@ class Ps_Ga4analytics extends Module
                 : '<span class="badge badge-warning">Brak ID — działa lokalny dataLayer i baner Consent Mode v2</span>');
 
         $output .= '<div class="panel">'
-            . '<h3><i class="icon-bar-chart"></i> Status integracji Google Analytics 4 (W3)</h3>'
+            . '<h3><i class="icon-bar-chart"></i> Status integracji Google Analytics 4 (W3 + D5)</h3>'
             . '<p>Measurement ID: ' . $statusBadge . '</p>'
             . '<p>Źródło konfiguracji: <strong>' . htmlspecialchars($info['source'], ENT_QUOTES, 'UTF-8') . '</strong></p>'
             . '<p>Tryb Consent Mode v2: <strong>' . htmlspecialchars($activeMode, ENT_QUOTES, 'UTF-8') . '</strong></p>'
             . '<p>Tryb DebugView: <strong>' . htmlspecialchars($activeDebug, ENT_QUOTES, 'UTF-8') . '</strong></p>'
+            . '<p>Kluczowe zdarzenia D5: <code>sign_up</code> (rejestracja), <code>add_promo_to_cart</code> (produkt w promocji), <code>promo_banner_click</code> (kliknięcie baneru).</p>'
             . '<p>Wykluczanie ruchu E2E: ustawione zdarzenia dla kont testowych otrzymują parametr <code>traffic_type: "internal"</code>.</p>'
             . '</div>';
 
@@ -536,6 +538,29 @@ class Ps_Ga4analytics extends Module
             }
         }
 
+        // Jednorazowe zdarzenie kluczowe sign_up (D5) przeniesione bezstanowo przez ciasteczko po HTTP 302
+        if (isset($this->context->cookie) && isset($this->context->cookie->ga4_pending_signup)) {
+            $rawSignup = (string) $this->context->cookie->ga4_pending_signup;
+            $this->context->cookie->__unset('ga4_pending_signup');
+            $this->context->cookie->write();
+            $signupData = json_decode($rawSignup, true);
+            if (is_array($signupData)) {
+                if (!empty($signupData['is_test'])) {
+                    $isTestTraffic = true;
+                }
+                $customerId = (int) ($signupData['customer_id'] ?? 0);
+                $ts = (int) ($signupData['ts'] ?? time());
+                $dedupeId = $customerId > 0 ? (string) $customerId : (string) $ts;
+                $pageEvents[] = [
+                    'name' => 'sign_up',
+                    'dedupeKey' => 'sign_up_' . $dedupeId,
+                    'params' => [
+                        'method' => (string) ($signupData['method'] ?? 'registration_form'),
+                    ],
+                ];
+            }
+        }
+
         $privacyPolicyUrl = '/pl/content/2-polityka-prywatnosci';
         if (isset($this->context->link) && method_exists($this->context->link, 'getCMSLink')) {
             try {
@@ -638,6 +663,38 @@ class Ps_Ga4analytics extends Module
             . "  }\n"
             . "})();\n"
             . "</script>\n";
+    }
+
+    /**
+     * Zapisuje w zaszyfrowanym ciasteczku PrestaShop jednorazowy znacznik rejestracji (D5: sign_up),
+     * aby bezpiecznie przetrwał przekierowanie HTTP 302 oraz działał bezstanowo na wielu replikach Swarm.
+     */
+    public function hookActionCustomerAccountAdd(array $params): void
+    {
+        if (!isset($this->context->cookie)) {
+            return;
+        }
+
+        $customer = $params['newCustomer'] ?? ($this->context->customer ?? null);
+        $idCustomer = ($customer instanceof Customer) ? (int) $customer->id : 0;
+        $email = ($customer instanceof Customer) ? (string) ($customer->email ?? '') : '';
+        $controllerName = $this->getNormalizedControllerName();
+        $method = $controllerName === 'order' ? 'checkout' : 'registration_form';
+
+        $payload = json_encode(
+            [
+                'method' => $method,
+                'customer_id' => $idCustomer,
+                'is_test' => $this->isTestEmail($email),
+                'ts' => time(),
+            ],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        );
+
+        if ($payload !== false) {
+            $this->context->cookie->__set('ga4_pending_signup', $payload);
+            $this->context->cookie->write();
+        }
     }
 
     /**

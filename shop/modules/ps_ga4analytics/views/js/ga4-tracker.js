@@ -12,7 +12,7 @@
   var DEFAULT_COOKIE_NAME = "mosquito_cookie_consent";
   var DEBUG_SESSION_KEY = "msq_ga4_debug";
   var TRAFFIC_SESSION_KEY = "msq_ga4_traffic_type";
-  var TRACKER_VERSION = "1.0.0";
+  var TRACKER_VERSION = "1.1.0";
 
   var config = window.__MSQ_GA4_CONFIG__ || {};
   var storageKey = config.storageKey || DEFAULT_STORAGE_KEY;
@@ -560,6 +560,53 @@
       value: value,
       items: [item]
     });
+
+    // Zdarzenie własne D5: dodanie do koszyka produktu objętego promocją cenową
+    if (eventName === "add_to_cart") {
+      var regularPrice = Number(entry.regular_price || item.price || 0);
+      var itemPrice = Number(item.price || 0);
+      var unitDiscount = round2(
+        Number(
+          entry.discount_unit !== undefined
+            ? entry.discount_unit
+            : item.discount !== undefined
+              ? item.discount
+              : Math.max(0, regularPrice - itemPrice)
+        )
+      );
+      var isPromo =
+        Boolean(entry.has_discount) || unitDiscount >= 0.01 || regularPrice - itemPrice >= 0.01;
+
+      if (isPromo) {
+        var discountAmount = round2(unitDiscount * qty);
+        var discountPercent =
+          entry.discount_percent && Number(entry.discount_percent) > 0
+            ? Number(entry.discount_percent)
+            : regularPrice > 0
+              ? Math.round((unitDiscount / regularPrice) * 1000) / 10
+              : 0;
+        var promotionSource =
+          config.controller === "pricesdrop"
+            ? "prices_drop"
+            : config.controller === "product"
+              ? "product_page"
+              : config.controller || "catalog";
+
+        pushEvent("add_promo_to_cart", {
+          currency: currency,
+          value: value,
+          discount_amount: discountAmount,
+          discount_percent: discountPercent,
+          item_id: item.item_id,
+          item_name: item.item_name,
+          item_category: item.item_category || "",
+          item_variant: item.item_variant || "",
+          quantity: qty,
+          promotion_source: promotionSource,
+          items: [item]
+        });
+      }
+    }
   }
 
   function handleUpdateCart(event) {
@@ -659,6 +706,67 @@
     });
   }
 
+  function findBannerLink(node) {
+    var cur = node;
+    while (cur && cur !== document) {
+      if (cur.tagName === "A") {
+        var hasAttr = typeof cur.getAttribute === "function" && cur.getAttribute("data-ga4-banner");
+        var cls = typeof cur.className === "string" ? cur.className : "";
+        var isBannerClass =
+          (cur.classList &&
+            (cur.classList.contains("msq-promo-banner") || cur.classList.contains("msq-hero-link"))) ||
+          cls.indexOf("msq-promo-banner") >= 0 ||
+          cls.indexOf("msq-hero-link") >= 0;
+        if (hasAttr || isBannerClass) {
+          return cur;
+        }
+      }
+      cur = cur.parentNode;
+    }
+    return null;
+  }
+
+  function handleBannerClick(event) {
+    if (!event || !event.target) {
+      return;
+    }
+    var link = findBannerLink(event.target);
+    if (!link) {
+      return;
+    }
+
+    var isPromo =
+      (link.classList && link.classList.contains("msq-promo-banner")) ||
+      (typeof link.className === "string" && link.className.indexOf("msq-promo-banner") >= 0);
+    var bannerId =
+      (link.getAttribute && link.getAttribute("data-ga4-banner")) ||
+      (isPromo ? "home_promo_banner" : "home_hero_banner");
+    var bannerName =
+      (link.getAttribute && link.getAttribute("data-ga4-banner-name")) ||
+      (link.getAttribute && link.getAttribute("title")) ||
+      String(link.textContent || "").trim() ||
+      bannerId;
+    var bannerSlot =
+      (link.getAttribute && link.getAttribute("data-ga4-banner-slot")) ||
+      (isPromo ? "home_promo_banner" : "home_hero_slider");
+    var targetUrl = (link.getAttribute && link.getAttribute("href")) || link.href || "";
+
+    pushEvent("promo_banner_click", {
+      banner_id: bannerId,
+      banner_name: bannerName,
+      banner_slot: bannerSlot,
+      target_url: targetUrl,
+      page_location: (window.location && window.location.href) || "",
+      transport_type: "beacon"
+    });
+  }
+
+  function bindBannerClicks() {
+    if (document && typeof document.addEventListener === "function") {
+      document.addEventListener("click", handleBannerClick, true);
+    }
+  }
+
   function bindPrestashopEvents() {
     if (typeof window.prestashop === "undefined" || typeof window.prestashop.on !== "function") {
       return;
@@ -680,6 +788,7 @@
 
     processPageEvents();
     bindPrestashopEvents();
+    bindBannerClicks();
   }
 
   window.__MSQ_GA4_TRACKER__ = {

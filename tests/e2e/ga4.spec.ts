@@ -86,3 +86,84 @@ test('W3: zdarzenia e-commerce view_item, add_to_cart i begin_checkout trafiają
     expect(Array.isArray(checkoutParams.items) && checkoutParams.items.length > 0).toBe(true);
   }
 });
+
+test('D5: kliknięcie baneru na stronie głównej emituje promo_banner_click', async ({ page }) => {
+  await interceptGoogleAnalytics(page);
+  await page.goto('/?traffic_type=internal');
+  await page.locator('#gdpr-btn-accept').click();
+
+  const banner = page.locator('a[data-ga4-banner], a.msq-promo-banner, a.msq-hero-link').first();
+  await expect(banner).toBeVisible();
+  await banner.evaluate((el) => {
+    el.addEventListener('click', (evt) => evt.preventDefault(), { once: true });
+  });
+  await banner.click();
+
+  const dl = await readDataLayer(page);
+  const bannerClick = dl.find((entry) => entry[0] === 'event' && entry[1] === 'promo_banner_click');
+  expect(bannerClick, 'brak zdarzenia promo_banner_click').toBeTruthy();
+  const params = bannerClick?.[2] as Record<string, unknown>;
+  expect(params.banner_id).toBeTruthy();
+  expect(params.banner_slot).toBeTruthy();
+  expect(params.transport_type).toBe('beacon');
+});
+
+test('D5: dodanie produktu promocyjnego emituje add_to_cart oraz add_promo_to_cart', async ({ page }) => {
+  await interceptGoogleAnalytics(page);
+  await page.goto('/?traffic_type=internal');
+  await page.locator('#gdpr-btn-accept').click();
+
+  const promoLink = page.locator('.msq-specials-section article.js-product-miniature .product-title a').first();
+  if ((await promoLink.count()) === 0) {
+    await page.goto('/promocje?traffic_type=internal');
+  }
+  const productLink = page.locator('article.js-product-miniature .product-title a').first();
+  await expect(productLink).toBeVisible();
+  await productLink.click();
+  await page.waitForLoadState('domcontentloaded');
+
+  const addBtn = page.locator('button[data-button-action="add-to-cart"]');
+  if (await addBtn.isEnabled()) {
+    await addBtn.click();
+    await expect(page.locator('#blockcart-modal')).toBeVisible();
+
+    const dl = await readDataLayer(page);
+    expect(dl.some((entry) => entry[0] === 'event' && entry[1] === 'add_to_cart')).toBe(true);
+    const promoEvt = dl.find((entry) => entry[0] === 'event' && entry[1] === 'add_promo_to_cart');
+    expect(promoEvt, 'brak zdarzenia add_promo_to_cart dla produktu w promocji').toBeTruthy();
+    const promoParams = promoEvt?.[2] as { discount_amount?: number; currency?: string; value?: number };
+    expect((promoParams.discount_amount ?? 0) > 0).toBe(true);
+    expect(promoParams.currency).toBeTruthy();
+    expect(typeof promoParams.value).toBe('number');
+  }
+});
+
+test('D5: rejestracja nowego klienta emituje kluczowe zdarzenie sign_up po przekierowaniu HTTP 302', async ({ page }) => {
+  await interceptGoogleAnalytics(page);
+  const email = `e2e.${Date.now()}@example.com`;
+  const password = `Test-${Date.now()}-Aa9!`;
+
+  await page.goto('/');
+  await page.locator('#gdpr-btn-accept').click();
+  await page.locator('#_desktop_user_info a[href*="/logowanie"]').click();
+  await page.locator('a[data-link-action="display-register-form"]').click();
+
+  const form = page.locator('#customer-form');
+  await expect(form).toBeVisible();
+  await form.locator('#field-firstname').fill('Anna');
+  await form.locator('#field-lastname').fill('Testowa');
+  await form.locator('#field-email').fill(email);
+  await form.locator('#field-password').fill(password);
+  await form.locator('input[name="psgdpr"]').check();
+  await form.locator('input[name="customer_privacy"]').check();
+  await form.locator('button[data-link-action="save-customer"]').click();
+
+  await expect(page.locator('#_desktop_user_info a.logout')).toBeVisible();
+
+  const dl = await readDataLayer(page);
+  const signUp = dl.find((entry) => entry[0] === 'event' && entry[1] === 'sign_up');
+  expect(signUp, 'brak zdarzenia sign_up po rejestracji klienta').toBeTruthy();
+  const params = signUp?.[2] as { method?: string; traffic_type?: string };
+  expect(params.method).toBe('registration_form');
+  expect(params.traffic_type).toBe('internal');
+});

@@ -598,3 +598,113 @@ test('W3: advanced consent mode loads gtag.js immediately with denied default', 
   assert.equal(findDataLayerCalls(env.window.dataLayer, 'consent', 'default')[0][2].analytics_storage, 'denied');
   assert.equal(findDataLayerCalls(env.window.dataLayer, 'event', 'view_item').length, 1);
 });
+
+test('D5: emits and deduplicates sign_up event after HTTP 302 registration redirect', () => {
+  const signupEvent = {
+    name: 'sign_up',
+    dedupeKey: 'sign_up_501',
+    params: { method: 'registration_form' },
+  };
+  const env = createBrowserEnv({
+    config: {
+      measurementId: 'G-TEST123456',
+      consentMode: 'basic',
+      currency: 'PLN',
+      pageEvents: [signupEvent],
+    },
+    storedConsent: { essential: true, analytics: true, marketing: false },
+  });
+
+  const signups = findDataLayerCalls(env.window.dataLayer, 'event', 'sign_up');
+  assert.equal(signups.length, 1);
+  assert.equal(signups[0][2].method, 'registration_form');
+
+  env.window.__MSQ_GA4_TRACKER__.pushEvent(signupEvent.name, signupEvent.params, signupEvent.dedupeKey);
+  assert.equal(findDataLayerCalls(env.window.dataLayer, 'event', 'sign_up').length, 1);
+});
+
+test('D5: emits add_promo_to_cart only for discounted products with discount metadata', () => {
+  const env = createBrowserEnv({
+    config: {
+      measurementId: 'G-TEST123456',
+      consentMode: 'basic',
+      currency: 'PLN',
+      controller: 'pricesdrop',
+      cartSnapshot: {},
+    },
+    storedConsent: { essential: true, analytics: true, marketing: false },
+  });
+
+  env.prestashop.emit('updateCart', {
+    resp: {
+      cart: {
+        products: [
+          {
+            id_product: 201,
+            id_product_attribute: 0,
+            name: 'Sukienka Promo',
+            cart_quantity: 2,
+            price_wt: 170,
+            price_without_reduction: 200,
+            category_name: 'Sukienki',
+            attributes_small: 'S',
+          },
+          {
+            id_product: 202,
+            id_product_attribute: 0,
+            name: 'Sukienka Regularna',
+            cart_quantity: 1,
+            price_wt: 250,
+            price_without_reduction: 250,
+            category_name: 'Sukienki',
+          },
+        ],
+      },
+    },
+  });
+
+  const adds = findDataLayerCalls(env.window.dataLayer, 'event', 'add_to_cart');
+  assert.equal(adds.length, 2);
+
+  const promoAdds = findDataLayerCalls(env.window.dataLayer, 'event', 'add_promo_to_cart');
+  assert.equal(promoAdds.length, 1);
+  assert.equal(promoAdds[0][2].item_id, '201');
+  assert.equal(promoAdds[0][2].value, 340);
+  assert.equal(promoAdds[0][2].currency, 'PLN');
+  assert.equal(promoAdds[0][2].discount_amount, 60);
+  assert.equal(promoAdds[0][2].discount_percent, 15);
+  assert.equal(promoAdds[0][2].quantity, 2);
+  assert.equal(promoAdds[0][2].promotion_source, 'prices_drop');
+});
+
+test('D5: emits promo_banner_click with beacon transport when clicking inside a banner link', () => {
+  const env = createBrowserEnv({
+    config: {
+      measurementId: 'G-TEST123456',
+      consentMode: 'basic',
+      currency: 'PLN',
+    },
+    storedConsent: { essential: true, analytics: true, marketing: false },
+  });
+
+  const link = env.document.createElement('a');
+  link.setAttribute('href', '/pl/promocje');
+  link.setAttribute('data-ga4-banner', 'home_promo_bestsellery');
+  link.setAttribute('data-ga4-banner-name', 'Bestsellery i promocje Mosquito');
+  link.setAttribute('data-ga4-banner-slot', 'home_promo_banner');
+  link.className = 'banner msq-promo-banner';
+
+  const img = env.document.createElement('img');
+  link.appendChild(img);
+  env.body.appendChild(link);
+
+  env.document.dispatchClick(img);
+
+  const bannerEvents = findDataLayerCalls(env.window.dataLayer, 'event', 'promo_banner_click');
+  assert.equal(bannerEvents.length, 1);
+  assert.equal(bannerEvents[0][2].banner_id, 'home_promo_bestsellery');
+  assert.equal(bannerEvents[0][2].banner_name, 'Bestsellery i promocje Mosquito');
+  assert.equal(bannerEvents[0][2].banner_slot, 'home_promo_banner');
+  assert.equal(bannerEvents[0][2].target_url, '/pl/promocje');
+  assert.equal(bannerEvents[0][2].transport_type, 'beacon');
+});

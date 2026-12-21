@@ -1,4 +1,4 @@
-# Instrukcja konfiguracji i odbioru Google Analytics 4 (Etap 2 – W3)
+# Instrukcja konfiguracji i odbioru Google Analytics 4 (Etap 2 – W3 + D5)
 
 Dokument opisuje wdrożenie modułu `shop/modules/ps_ga4analytics/`, konfigurację usługi Google Analytics 4 (GA4), zgodność z Consent Mode v2, filtrowanie ruchu testowego E2E (W4) oraz przygotowanie danych do odbioru.
 
@@ -109,3 +109,48 @@ Raporty standardowe GA4 mają opóźnienie do **24–48 godzin**. Zaplanuj:
 1. Wdrożenie sklepu z poprawnym `GA4_MEASUREMENT_ID` co najmniej **5–7 dni przed odbiorem**.
 2. Wygenerowanie **co najmniej 50 sesji** (raport *Pozyskiwanie*) oraz **co najmniej 20 rzeczywistych/próbnych zamówień `purchase` z wartością** (raport *Monetyzacja*) z prawdziwymi danymi (niezapisanymi jako `e2e.*@example.com`).
 3. Weryfikację obecności danych w standardowych raportach GA4 na **≥ 48 godzin przed odbiorem** (widok czasu rzeczywistego nie wystarcza).
+
+---
+
+## 8. Kluczowe zdarzenia i lejek Eksploracji GA4 (D5)
+
+Moduł `ps_ga4analytics` (`v1.1.0`) emituje następujące zdarzenia pod wymaganie **D5**:
+
+| Zdarzenie | Moment emisji | Parametry |
+| :--- | :--- | :--- |
+| `sign_up` | Zakończona rejestracja klienta (przeniesione przez zaszyfrowane ciasteczko przez HTTP 302 — działa bezstanowo na wielu replikach Swarm) | `method` (`registration_form` lub `checkout`) |
+| `add_promo_to_cart` | Dodanie do koszyka produktu objętego aktywną promocją cenową (30 promocji D3 Omnibus) | `currency`, `value`, `discount_amount`, `discount_percent`, `item_id`, `item_name`, `item_category`, `item_variant`, `quantity`, `promotion_source`, `items` |
+| `promo_banner_click` | Kliknięcie baneru promocyjnego lub slajdu hero (`data-ga4-banner`) | `banner_id`, `banner_name`, `banner_slot`, `target_url`, `page_location`, `transport_type: 'beacon'` |
+
+### Konfiguracja kluczowych zdarzeń (Key Events) w panelu GA4
+1. Najpierw wywołaj każde zdarzenie co najmniej raz na sklepie z `?ga_debug=1` (lub przez normalną wizytę), aby pojawiło się w GA4.
+2. Przejdź do **Administracja → Wyświetlanie danych → Zdarzenia** (lub **Kluczowe zdarzenia → Nowe kluczowe zdarzenie**).
+3. Dodaj i oznacz jako **Kluczowe zdarzenie**:
+   - `sign_up` (zakończona rejestracja),
+   - `add_promo_to_cart` (dodanie do koszyka produktu w promocji),
+   - opcjonalnie `promo_banner_click` (kliknięcie baneru promocyjnego).
+
+### Konfiguracja lejka w Eksploracjach GA4 (Funnel Exploration)
+1. Przejdź do **Eksplorowanie → Puste** i wybierz technikę **Eksploracja ścieżki (Funnel exploration)**.
+2. Nazwij raport: `Lejek zakupowy Mosquito`.
+3. Skonfiguruj 4 kroki (jako zamknięty lub otwarty lejek):
+   1. **Wyświetlenie produktu:** zdarzenie `view_item`
+   2. **Dodanie do koszyka:** zdarzenie `add_to_cart`
+   3. **Rozpoczęcie zamówienia:** zdarzenie `begin_checkout`
+   4. **Zakup:** zdarzenie `purchase`
+4. Zapisz eksplorację i opcjonalnie dodaj wymiar podziału (np. *Kategoria urządzenia*).
+
+### Jak pokazać historię osiągnięcia obu kluczowych zdarzeń na odbiorze?
+- Otwórz **Raporty → Zaangażowanie → Zdarzenia** (lub **Kluczowe zdarzenia**) i wybierz zakres dat obejmujący min. 48 h przed odbiorem.
+- Pokaż wiersze `sign_up` oraz `add_promo_to_cart` (i opcjonalnie `promo_banner_click`) wraz z liczbą zdarzeń > 0 oraz wykresem czasowym.
+
+---
+
+## 9. Ściągawka na modyfikację na żywo podczas obrony
+
+> Zadanie przykładowe: **„Dodaj nowy parametr do własnego zdarzenia GA4 i pokaż go w DebugView.”**
+
+1. Edytuj `shop/modules/ps_ga4analytics/views/js/ga4-tracker.js` w miejscu wywołania `pushEvent("promo_banner_click", ...)` lub `pushEvent("add_promo_to_cart", ...)` — dopisz np. `campaign_stage: "etap2"` albo `banner_position: "above_fold"`.
+2. Zaktualizuj plik na klastrze (nowy build obrazu przez CI/CD i `deploy/deploy.sh` albo szybki reload w trybie testowym) i wyczyść cache przeglądarki (`Ctrl+F5`, aby załadowała nową wersję `ga4-tracker.js`).
+3. Otwórz sklep z `?ga_debug=1` i wywołaj akcję (kliknij baner / dodaj produkt promocyjny).
+4. W **GA4 → Administracja → Wyświetlanie danych → DebugView** kliknij zdarzenie i rozwiń listę parametrów — nowy parametr pojawi się na żywo.
