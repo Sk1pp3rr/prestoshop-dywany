@@ -10,6 +10,7 @@ Gromadzi dokumentację projektową wymaganą w Etapie 1: dziennik wykorzystania 
 ```text
 docs/
 ├── AI_LOG.md                                       # Obowiązkowy dziennik użycia AI + refleksja zespołu (D6)
+├── GA4_INSTRUKCJA.md                               # Instrukcja konfiguracji i odbioru GA4 (Etap 2 – W3)
 └── adr/                                            # Architecture Decision Records (minimum 3 wpisy) (D6)
     ├── README.md                                   # Spis i szablon decyzji architektonicznych (ADR)
     ├── 001-repo-structure-and-ci.md                # ADR-001: Struktura repozytorium i potok GitHub Actions CI

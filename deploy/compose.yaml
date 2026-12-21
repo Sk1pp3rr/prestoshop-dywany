@@ -54,10 +54,15 @@ services:
       PS_MAIL_PASSWD: ""
       PS_MAIL_SMTP_ENCRYPTION: "off"
       PS_MAIL_SMTP_PORT: 1025
+      # Konfiguracja Google Analytics 4 i Consent Mode v2 (W3)
+      GA4_MEASUREMENT_ID: ${GA4_MEASUREMENT_ID:-}
+      GA4_CONSENT_MODE: ${GA4_CONSENT_MODE:-basic}
+      GA4_DEBUG_MODE: ${GA4_DEBUG_MODE:-0}
     volumes:
       - ps_data:/var/www/html
       - ../shop/themes/classic-fashion:/var/www/html/themes/classic-fashion:rw
       - ../shop/modules/ps_omnibusprice:/var/www/html/modules/ps_omnibusprice:rw
+      - ../shop/modules/ps_ga4analytics:/var/www/html/modules/ps_ga4analytics:rw
 
   mailpit:
     image: axllent/mailpit

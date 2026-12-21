@@ -49,7 +49,10 @@ RUN chown www-data:www-data /tmp/defines_custom.inc.php /tmp/docker_updt_ps_doma
 COPY --from=source --chown=www-data:www-data /var/www/html/ /var/www/html/
 COPY --chown=www-data:www-data shop/themes/classic-fashion /var/www/html/themes/classic-fashion
 COPY --chown=www-data:www-data shop/modules/ps_omnibusprice /var/www/html/modules/ps_omnibusprice
+COPY --chown=www-data:www-data shop/modules/ps_ga4analytics /var/www/html/modules/ps_ga4analytics
 COPY --chown=www-data:www-data shop/translations/pl-PL /var/www/html/translations/pl-PL
 COPY --chown=www-data:www-data shop/mails/pl /var/www/html/mails/pl
+COPY shop/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
-CMD ["/tmp/docker_run.sh"]
+CMD ["/usr/local/bin/docker-entrypoint.sh"]
