@@ -35,7 +35,9 @@ ENV PS_VERSION=8.2.9 \
 COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
 RUN install-php-extensions bcmath gd intl opcache pdo_mysql soap zip && \
     rm -f /usr/local/bin/install-php-extensions && \
-    a2enmod rewrite headers deflate
+    a2enmod rewrite headers deflate && \
+    printf '<Directory /var/www/html>\n\tAllowOverride All\n</Directory>\n' > /etc/apache2/conf-available/prestashop.conf && \
+    a2enconf prestashop
 
 # Konfiguracja PHP i skrypty startowe z obrazu bazowego PrestaShop
 COPY --from=source /usr/local/etc/php/php.ini /usr/local/etc/php/php.ini

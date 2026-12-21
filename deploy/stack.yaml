@@ -56,7 +56,7 @@ services:
       PS_MAIL_SMTP_ENCRYPTION: "off"
       PS_MAIL_SMTP_PORT: ${MAILPIT_SMTP_PORT:-1025}
     volumes:
-      - ps_img:/var/www/html/img/p
+      - ps_img:/var/www/html/img
       - ps_upload:/var/www/html/upload
       - ps_download:/var/www/html/download
     networks:
@@ -66,7 +66,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
-      start_period: 30s
+      start_period: 60s
     deploy:
       replicas: 1
       restart_policy:
