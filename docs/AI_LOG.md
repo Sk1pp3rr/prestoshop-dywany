@@ -27,6 +27,14 @@ Zgodnie z zasadami projektu, każdy istotny fragment kodu lub konfiguracji wygen
 
 ---
 
+## Rejestr użycia AI – Etap 2
+
+| Data i autor | Narzędzie i model | Zadanie (Issue / PR i cel użycia) | Co otrzymano | Co było błędne | Weryfikacja |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-28, Krzysztof Szady | Cursor Agent (Grok 4.7) | Etap 2, W1: kopie obrazów Nginx i Mailpit dla stacku Swarm | Dodano `deploy/nginx/Dockerfile` na `nginx:1.27-alpine` z szablonem konfiguracji i portem HTTPS ze zmiennej `HTTPS_PUBLIC_PORT`, `deploy/mailpit/Dockerfile` na `axllent/mailpit:v1.21` oraz wskazanie w `deploy/stack.yaml` na obrazy `ghcr.io/kris357/mosquito-nginx:0.1.0` i `ghcr.io/kris357/mosquito-mailpit:0.1.0`. Lokalny Compose zostaje przy `deploy/nginx/nginx.conf`. | Pierwszy samodzielny start kontenera Nginx kończył się błędem `host not found in upstream "prestashop"`, bo poza siecią stacku ta nazwa nie istnieje. Konfiguracja stacku nie montuje już pliku `nginx.conf`, tylko czyta szablon z obrazu. | Zbudowano oba obrazy dla `linux/amd64`. Kontener Nginx z `HTTPS_PUBLIC_PORT=9443` wyrenderował przekierowanie na `:9443`, przeszedł `nginx -t` i zwrócił HTTP 301. Mailpit odpowiedział na `/livez` i `/api/v1/info` jako `v1.21.8`. `docker stack config -c deploy/stack.yaml` zakończył się powodzeniem. Publikacja do GHCR i wdrożenie na klaster zostają do ręcznego wykonania. |
+
+---
+
 ## Refleksja zespołu (Podsumowanie Etapu 1)
 
 W trakcie realizacji Etapu 1 zespół aktywnie korzystał ze wsparcia asystentów AI zgodnie z przyjętą zasadą przejrzystości i rygorystycznego traktowania kodu maszynowego jak pracy początkującego programisty. Poniżej zebrano kluczowe wnioski z pracy nad projektem.
