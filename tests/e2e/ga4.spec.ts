@@ -42,7 +42,7 @@ test('W3: baner Consent Mode v2 nie zapisuje cookies _ga przed zgodą i wysyła 
 
 test('W3: zdarzenia e-commerce view_item, add_to_cart i begin_checkout trafiają do dataLayer z value, currency i items', async ({ page }) => {
   await interceptGoogleAnalytics(page);
-  await page.goto('/?traffic_type=internal');
+  await page.goto('/pl/?traffic_type=internal');
 
   await page.locator('#gdpr-btn-accept').click();
 
@@ -89,7 +89,7 @@ test('W3: zdarzenia e-commerce view_item, add_to_cart i begin_checkout trafiają
 
 test('D5: kliknięcie baneru na stronie głównej emituje promo_banner_click', async ({ page }) => {
   await interceptGoogleAnalytics(page);
-  await page.goto('/?traffic_type=internal');
+  await page.goto('/pl/?traffic_type=internal');
   await page.locator('#gdpr-btn-accept').click();
 
   const banner = page.locator('a[data-ga4-banner], a.msq-promo-banner, a.msq-hero-link').first();
@@ -110,7 +110,7 @@ test('D5: kliknięcie baneru na stronie głównej emituje promo_banner_click', a
 
 test('D5: dodanie produktu promocyjnego emituje add_to_cart oraz add_promo_to_cart', async ({ page }) => {
   await interceptGoogleAnalytics(page);
-  await page.goto('/?traffic_type=internal');
+  await page.goto('/pl/?traffic_type=internal');
   await page.locator('#gdpr-btn-accept').click();
 
   const promoLink = page.locator('.msq-specials-section article.js-product-miniature .product-title a').first();
