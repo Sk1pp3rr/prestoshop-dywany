@@ -11,7 +11,7 @@
     <ul class="carousel-inner">
       {foreach from=$homeslider.slides item=slide name='homeslider'}
         <li class="carousel-item {if $smarty.foreach.homeslider.first}active{/if}">
-          {if !empty($slide.url)}<a href="{$slide.url}" class="msq-hero-link">{/if}
+          {if !empty($slide.url)}<a href="{$slide.url}" class="msq-hero-link" data-ga4-banner="hero_slide_{$smarty.foreach.homeslider.iteration}" data-ga4-banner-name="{$slide.title|default:$slide.legend|escape:'html_attr'}" data-ga4-banner-slot="home_hero_slider">{/if}
             <figure class="msq-hero-figure">
               <img src="{$slide.image_url}" alt="{$slide.legend|escape}"{if $smarty.foreach.homeslider.first} fetchpriority="high"{else} loading="lazy"{/if} width="640" height="860">
               {if $slide.title || $slide.description}
