@@ -114,10 +114,11 @@ test('D5: dodanie produktu promocyjnego emituje add_to_cart oraz add_promo_to_ca
   await page.locator('#gdpr-btn-accept').click();
 
   const promoLink = page.locator('.msq-specials-section article.js-product-miniature .product-title a').first();
+  let productLink = promoLink;
   if ((await promoLink.count()) === 0) {
-    await page.goto('/promocje?traffic_type=internal');
+    await page.goto('/pl/promocje?traffic_type=internal');
+    productLink = page.locator('article.js-product-miniature .product-title a').first();
   }
-  const productLink = page.locator('article.js-product-miniature .product-title a').first();
   await expect(productLink).toBeVisible();
   await productLink.click();
   await page.waitForLoadState('domcontentloaded');
