@@ -19,7 +19,8 @@ shop/
 │       ├── modules/                # Nadpisane szablony modułów (slider, featured, specials, newsletter)
 │       └── templates/              # Nadpisane szablony Smarty (.tpl), np. nagłówek, stopka, karta produktu
 └── modules/
-    └── ps_omnibusprice/            # Moduł wyświetlający najniższą cenę z 30 dni przed obniżką (D3)
+    ├── ps_omnibusprice/            # Moduł wyświetlający najniższą cenę z 30 dni przed obniżką (D3)
+    └── ps_ga4analytics/            # Integracja Google Analytics 4 + Consent Mode v2 + Key Events (Etap 2 – W3, D5)
 ```
 
 ---
