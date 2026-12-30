@@ -10,8 +10,13 @@ Zawiera definicję środowiska kontenerowego **Docker Compose v2** oraz wszystki
 ```text
 deploy/
 ├── compose.yaml                    # Definicja usług Docker Compose v2 (bez klucza 'version:') (W3 [K])
+├── stack.yaml                      # Szkic stacku Docker Swarm (Etap 2, W1)
+├── mailpit/
+│   └── Dockerfile                  # Kopia Mailpit `axllent/mailpit:v1.21` do obrazu zespołu
 ├── nginx/
-│   ├── nginx.conf                  # Konfiguracja Reverse Proxy: HTTP (:80) -> 301 HTTPS (:443) (W3 [K])
+│   ├── nginx.conf                  # Konfiguracja Reverse Proxy dla lokalnego Compose (W3 [K])
+│   ├── nginx.conf.template         # Szablon Nginx dla obrazu Swarm; port HTTPS z `HTTPS_PUBLIC_PORT`
+│   ├── Dockerfile                  # Kopia Nginx `nginx:1.27-alpine` z konfiguracją w obrazie
 │   └── generate-certs.sh           # Skrypt generujący certyfikat self-signed SSL (openssl)
 ├── init.sh                         # Główny skrypt inicjalizacji danych sklepu i zdjęć (<= 15 min) (W3 [K])
 ├── activate-theme.sh               # Skrypt aktywacji motywu potomnego classic-fashion i banera (D1)
@@ -42,7 +47,17 @@ deploy/
    * **Idempotentność:** ponowne uruchomienie nie tworzy duplikatów (liczba produktów przed i po drugim uruchomieniu jest identyczna).
    * Klucz API przekazywany zmienną środowiskową `PRESTASHOP_API_KEY`.
    * Na końcu wypisuje raport: liczba rekordów utworzonych (`Created`), zaktualizowanych (`Updated`) i odrzuconych (`Rejected`).
-4. **Backup i odtwarzanie (`D4` – 3 pkt):**
+4. **Obrazy pomocnicze dla Swarm (Etap 2, `W1`):**
+   * Lokalny Compose nadal używa obrazów z Docker Hub i pliku `nginx/nginx.conf`.
+   * Stack Swarm ma brać kopie zespołu: Nginx z konfiguracją w obrazie oraz Mailpit. Redis nie jest w stacku, więc nie ma osobnej kopii.
+   * Publiczny port HTTPS w obrazie Nginx pochodzi ze zmiennej `HTTPS_PUBLIC_PORT`.
+   * Obrazy pomocnicze są publikowane jako `ghcr.io/kris357/mosquito-nginx:0.1.0` i `ghcr.io/kris357/mosquito-mailpit:0.1.0`.
+   * Lokalna budowa:
+     ```bash
+     docker build --platform linux/amd64 -t mosquito-nginx:0.1.0 -f deploy/nginx/Dockerfile deploy/nginx
+     docker build --platform linux/amd64 -t mosquito-mailpit:0.1.0 -f deploy/mailpit/Dockerfile deploy/mailpit
+     ```
+5. **Backup i odtwarzanie (`D4` – 3 pkt):**
    * `backup.sh` wykonuje zrzut bazy danych MySQL/MariaDB, archiwizuje zdjęcia produktów oraz pliki konfiguracyjne do katalogu `deploy/backups/` (wykluczonego w `.gitignore`).
    * `restore.sh` odtwarza pełny stan sklepu na czystym środowisku w czasie **$\le 10\text{ minut}$**.
 
