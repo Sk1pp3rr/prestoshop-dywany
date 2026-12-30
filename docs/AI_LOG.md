@@ -27,6 +27,14 @@ Zgodnie z zasadami projektu, każdy istotny fragment kodu lub konfiguracji wygen
 
 ---
 
+## Rejestr użycia AI – Etap 2
+
+| Data i autor | Narzędzie i model | Zadanie (Issue / PR i cel użycia) | Co otrzymano | Co było błędne | Weryfikacja |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-27, Krzysztof Szady | Cursor Agent (Grok 4.7) | Etap 2, W4: odfiltrowanie ruchu testowego Playwright od GA4 | Dodano `tests/e2e/fixtures.ts`, które blokuje żądania do `googletagmanager.com`, `google-analytics.com` i `analytics.google.com`. Testy smoke, rejestracji i koszyka korzystają z tego fixture. `BASE_URL` i e-maile `e2e.*@example.com` zostają. | Samo rozpoznawalne zamówienie nie wystarcza, bo sklep i tak może wysłać zdarzenia GA4 z przeglądarki testu. Blokada jest po stronie Playwright, bez zmian w module analityki. Pierwsze uruchomienie nie wystartowało, bo w środowisku brakowało przeglądarki Playwright; po `npx playwright install chromium` testy przeszły. | Na lokalnym sklepie `BASE_URL=https://localhost:8443` zestaw 4 testów przeszedł 3/3 razy, czasy 1.3 min, 1.3 min i 1.4 min. Test blokady potwierdził przerwanie żądań do GTM i GA. Testów na klastrze nie uruchamiano. |
+
+---
+
 ## Refleksja zespołu (Podsumowanie Etapu 1)
 
 W trakcie realizacji Etapu 1 zespół aktywnie korzystał ze wsparcia asystentów AI zgodnie z przyjętą zasadą przejrzystości i rygorystycznego traktowania kodu maszynowego jak pracy początkującego programisty. Poniżej zebrano kluczowe wnioski z pracy nad projektem.

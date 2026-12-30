@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test('rejestracja nowego klienta loguje go do sklepu', async ({ page }) => {
   const email = `e2e.${Date.now()}@example.com`;
