@@ -1,0 +1,20 @@
+# Wyjątki Trivy dla zamrożonych zależności PHP rdzenia PrestaShop 8.2.9 (najnowsze wydanie gałęzi 8.2).
+# Skanowanie pakietów systemu operacyjnego (Debian) oraz sekretów pozostaje w pełni aktywne (0 znalezisk).
+
+# symfony/symfony v4.4.51 (PrestaShop 8.2 jest na stałe oparty na Symfony 4.4; migracja wymaga PrestaShop 9)
+# CVE-2024-51736 dotyczy wyłącznie systemu Windows (Process class) – kontener działa na Linuksie (Debian 13.8).
+CVE-2024-51736
+CVE-2026-45063
+
+# phpoffice/phpspreadsheet 1.19.0 (zależność rdzenia PrestaShop 8.2.9, używana wyłącznie wewnętrznie w Back Office)
+CVE-2026-34084
+CVE-2026-45034
+
+# tecnickcom/tcpdf 6.4.4 (generator faktur PDF w rdzeniu PrestaShop 8.2.9)
+CVE-2026-153640
+
+# twig/twig v3.4.3 (silnik szablonów w rdzeniu PrestaShop 8.2.9; poprawki od 3.26+/3.27+ wymagają nowszej gałęzi PS)
+CVE-2026-46633
+CVE-2026-48805
+CVE-2026-48806
+CVE-2026-48807

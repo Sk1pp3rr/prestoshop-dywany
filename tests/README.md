@@ -13,7 +13,8 @@ tests/
 ├── package-lock.json               # Zablokowane wersje zależności Node.js (wymagane przez npm ci)
 ├── playwright.config.ts            # Konfiguracja: BASE_URL z env, headless: true, raporty HTML/JUnit, screenshoty
 └── e2e/
-    ├── smoke.spec.ts               # Test dostępności sklepu (HTTPS)
+    ├── fixtures.ts                 # Wspólny fixture: blokada domen Google Analytics (Etap 2, W4)
+    ├── smoke.spec.ts               # Test dostępności sklepu (HTTPS) i blokady GA
     ├── registration.spec.ts        # Test rejestracji nowego konta klienta
     └── cart.spec.ts                # Scenariusz koszyka, wyszukiwania i procesu zakupowego (W4)
   ```
@@ -46,3 +47,4 @@ Skrypt testowy musi wykonać w całości w czasie **$\le 5\text{ minut}$** (ze s
 * **Synchronizacja:** zakaz używania sztywnych opóźnień typu `sleep` / `waitForTimeout` jako głównego mechanizmu synchronizacji – korzystamy z auto-waitingu Playwrighta i asercji web-first.
 * **Raportowanie:** automatyczne generowanie raportu (**HTML** oraz **JUnit XML**) i zapisywanie zrzutu ekranu (`screenshot: 'only-on-failure'`) w przypadku błędu.
 * **Ignorowanie certyfikatu self-signed:** w `playwright.config.ts` ustawione `ignoreHTTPSErrors: true`.
+* **Odfiltrowanie ruchu testowego z GA4 (Etap 2, `W4`):** Playwright blokuje żądania do `googletagmanager.com`, `google-analytics.com` i `analytics.google.com`. Zamówienia testowe nadal mają e-mail `e2e.*@example.com`.

@@ -15,6 +15,7 @@ fi
 THEME_NAME="classic-fashion"
 THEME_SRC="${REPO_ROOT}/shop/themes/${THEME_NAME}"
 OMNIBUS_SRC="${REPO_ROOT}/shop/modules/ps_omnibusprice"
+GA4_SRC="${REPO_ROOT}/shop/modules/ps_ga4analytics"
 SLIDER_DIR="${THEME_SRC}/assets/img"
 SEED_PHP="${REPO_ROOT}/deploy/seed-images.php"
 SAMPLE_IMAGES_DIR="${REPO_ROOT}/scraper-results/images"
@@ -220,7 +221,21 @@ if [[ -d "${OMNIBUS_SRC}" ]]; then
   '
 fi
 
-echo "=== [7/7] Czyszczenie cache PrestaShop ==="
+echo "=== [7/8] Instalacja i aktywacja modulu GA4 + Consent Mode v2 (ps_ga4analytics, W3) ==="
+if [[ -d "${GA4_SRC}" ]]; then
+  docker exec "${APP_CONTAINER}" mkdir -p /var/www/html/modules/ps_ga4analytics
+  docker cp "${GA4_SRC}/." "${APP_CONTAINER}:/var/www/html/modules/ps_ga4analytics/"
+  docker exec "${APP_CONTAINER}" chown -R www-data:www-data /var/www/html/modules/ps_ga4analytics 2>/dev/null || true
+  docker exec -u www-data "${APP_CONTAINER}" php -d memory_limit=256M /var/www/html/modules/ps_ga4analytics/cli/ensure_installed.php
+fi
+# Usuniecie przestarzalego skryptu banera cookies z motywu bazowego classic (zastapionego przez ps_ga4analytics)
+docker exec "${APP_CONTAINER}" sh -c '
+  if [ -f /var/www/html/themes/classic/assets/js/custom.js ] && grep -q "mosquito_cookie_consent" /var/www/html/themes/classic/assets/js/custom.js; then
+    rm -f /var/www/html/themes/classic/assets/js/custom.js
+  fi
+' 2>/dev/null || true
+
+echo "=== [8/8] Czyszczenie cache PrestaShop ==="
 docker exec "${APP_CONTAINER}" sh -c "rm -rf /var/www/html/var/cache/*" 2>/dev/null || true
 docker exec -u www-data "${APP_CONTAINER}" php -d memory_limit=512M bin/console cache:clear 2>/dev/null || true
 docker exec "${APP_CONTAINER}" chown -R www-data:www-data /var/www/html/var/cache 2>/dev/null || true

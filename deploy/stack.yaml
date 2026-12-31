@@ -51,15 +51,14 @@ services:
         failure_action: rollback
 
   prestashop:
-    image: ${SHOP_IMAGE:-ghcr.io/kghww/mosquito-shop:0.1.2}
-    # Wczytanie hasła z Docker secret bez przekazywania go w zmiennych środowiskowych usługi (D3)
-    command: ["sh", "-c", "export DB_PASSWD=\"$$(cat /run/secrets/db_password)\"; exec /tmp/docker_run.sh"]
+    image: ${SHOP_IMAGE:-ghcr.io/sk1pp3rr/mosquito-shop:sha-7be8ae6}
     environment:
       PS_DOMAIN: ${PS_DOMAIN:-localhost:8443}
       PS_DOMAIN_SSL: ${PS_DOMAIN:-localhost:8443}
       DB_SERVER: ${DB_SERVER:-db}
       DB_PORT: ${DB_PORT:-3306}
       DB_USER: ${DB_USER:-prestashop_user}
+      DB_PASSWD_FILE: /run/secrets/db_password
       DB_NAME: ${DB_NAME:-prestashop}
       DB_PREFIX: ${DB_PREFIX:-ps_}
       PS_LANGUAGE: ${PS_LANGUAGE:-pl}
@@ -74,6 +73,10 @@ services:
       PS_MAIL_PASSWD: ""
       PS_MAIL_SMTP_ENCRYPTION: "off"
       PS_MAIL_SMTP_PORT: ${MAILPIT_SMTP_PORT:-1025}
+      # Konfiguracja Google Analytics 4 i Consent Mode v2 (W3)
+      GA4_MEASUREMENT_ID: ${GA4_MEASUREMENT_ID:-}
+      GA4_CONSENT_MODE: ${GA4_CONSENT_MODE:-basic}
+      GA4_DEBUG_MODE: ${GA4_DEBUG_MODE:-0}
     secrets:
       - db_password
     volumes:
@@ -115,7 +118,7 @@ services:
         order: start-first
 
   mailpit:
-    image: ${MAILPIT_IMAGE:-axllent/mailpit:v1.21}
+    image: ${MAILPIT_IMAGE:-ghcr.io/kris357/mosquito-mailpit:0.1.0}
     ports:
       - target: 8025
         published: ${MAILPIT_UI_PORT:-8025}
@@ -151,7 +154,9 @@ services:
         monitor: 30s
 
   nginx:
-    image: ${NGINX_IMAGE:-nginx:1.27-alpine}
+    image: ${NGINX_IMAGE:-ghcr.io/kris357/mosquito-nginx:0.1.0}
+    environment:
+      HTTPS_PUBLIC_PORT: ${HTTPS_PORT:-8443}
     ports:
       - target: 80
         published: ${HTTP_PORT:-8080}
@@ -161,9 +166,6 @@ services:
         published: ${HTTPS_PORT:-8443}
         protocol: tcp
         mode: ingress
-    configs:
-      - source: nginx_conf
-        target: /etc/nginx/conf.d/default.conf
     secrets:
       - source: ssl_cert
         target: /etc/nginx/ssl/server.crt
@@ -197,10 +199,6 @@ services:
         order: start-first
         failure_action: rollback
         monitor: 30s
-
-configs:
-  nginx_conf:
-    file: ./nginx/nginx.conf
 
 secrets:
   db_root_password:
