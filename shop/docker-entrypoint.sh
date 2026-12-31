@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
 
+if [ -n "${DB_PASSWD_FILE:-}" ] && [ -f "${DB_PASSWD_FILE}" ]; then
+  export DB_PASSWD="$(cat "${DB_PASSWD_FILE}")"
+fi
+
 ENSURE_SCRIPT="/var/www/html/modules/ps_ga4analytics/cli/ensure_installed.php"
 
 if [ -f "${ENSURE_SCRIPT}" ]; then

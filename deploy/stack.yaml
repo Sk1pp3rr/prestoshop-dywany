@@ -1,5 +1,8 @@
 # deploy/stack.yaml
-# Konfiguracja Docker Swarm dla sklepu PrestaShop 8.2.x (Wymaganie W1)
+# Konfiguracja Docker Swarm dla sklepu PrestaShop 8.2.x (Wymagania W1, D3)
+# Przed pierwszym wdrożeniem utwórz Docker secrets na węźle manager:
+#   printf '%s' '<haslo_root>' | docker secret create db_root_password -
+#   printf '%s' '<haslo_db>'   | docker secret create db_password -
 # Walidacja: docker stack config -c deploy/stack.yaml
 # Wdrożenie: docker stack deploy -c deploy/stack.yaml mosquito
 
@@ -10,37 +13,52 @@ services:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWD:-ChangeMe_RootPassword123!}
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
       MYSQL_DATABASE: ${DB_NAME:-prestashop}
       MYSQL_USER: ${DB_USER:-prestashop_user}
-      MYSQL_PASSWORD: ${DB_PASSWD:-ChangeMe_DbPassword123!}
+      MYSQL_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_root_password
+      - db_password
     volumes:
       - db_data:/var/lib/mysql
     networks:
       - shop_net
     healthcheck:
-      test: ["CMD-SHELL", "mariadb-admin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD} || exit 1"]
+      test: ["CMD-SHELL", "mariadb-admin ping -h localhost -u root -p\"$$(cat /run/secrets/db_root_password)\" || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 20s
     deploy:
       replicas: 1
+      # Wartości wstępne D3 – do dostrojenia po pomiarze docker stats pod obciążeniem (szczyt RAM <= 80% limitu)
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
       restart_policy:
         condition: on-failure
         delay: 5s
         max_attempts: 5
         window: 120s
+      update_config:
+        parallelism: 1
+        order: stop-first
+        failure_action: rollback
 
   prestashop:
-    image: ${SHOP_IMAGE:-ghcr.io/kghww/mosquito-shop:0.1.2}
+    image: ${SHOP_IMAGE:-ghcr.io/sk1pp3rr/mosquito-shop:sha-7be8ae6}
     environment:
       PS_DOMAIN: ${PS_DOMAIN:-localhost:8443}
       PS_DOMAIN_SSL: ${PS_DOMAIN:-localhost:8443}
       DB_SERVER: ${DB_SERVER:-db}
       DB_PORT: ${DB_PORT:-3306}
       DB_USER: ${DB_USER:-prestashop_user}
-      DB_PASSWD: ${DB_PASSWD:-ChangeMe_DbPassword123!}
+      DB_PASSWD_FILE: /run/secrets/db_password
       DB_NAME: ${DB_NAME:-prestashop}
       DB_PREFIX: ${DB_PREFIX:-ps_}
       PS_LANGUAGE: ${PS_LANGUAGE:-pl}
@@ -59,6 +77,8 @@ services:
       GA4_MEASUREMENT_ID: ${GA4_MEASUREMENT_ID:-}
       GA4_CONSENT_MODE: ${GA4_CONSENT_MODE:-basic}
       GA4_DEBUG_MODE: ${GA4_DEBUG_MODE:-0}
+    secrets:
+      - db_password
     volumes:
       - ps_img:/var/www/html/img
       - ps_upload:/var/www/html/upload
@@ -73,14 +93,29 @@ services:
       start_period: 60s
     deploy:
       replicas: 1
+      # Wartości wstępne D3 – do dostrojenia po pomiarze docker stats pod obciążeniem (szczyt RAM <= 80% limitu)
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 768M
+        reservations:
+          cpus: '0.5'
+          memory: 384M
       restart_policy:
         condition: on-failure
         delay: 5s
         max_attempts: 5
         window: 120s
       update_config:
+        parallelism: 1
+        delay: 5s
         order: start-first
         failure_action: rollback
+        monitor: 60s
+      rollback_config:
+        parallelism: 1
+        delay: 5s
+        order: start-first
 
   mailpit:
     image: ${MAILPIT_IMAGE:-ghcr.io/kris357/mosquito-mailpit:0.1.0}
@@ -99,11 +134,24 @@ services:
       start_period: 10s
     deploy:
       replicas: 1
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 128M
+        reservations:
+          cpus: '0.05'
+          memory: 32M
       restart_policy:
         condition: on-failure
         delay: 5s
         max_attempts: 5
         window: 120s
+      update_config:
+        parallelism: 1
+        delay: 5s
+        order: start-first
+        failure_action: rollback
+        monitor: 30s
 
   nginx:
     image: ${NGINX_IMAGE:-ghcr.io/kris357/mosquito-nginx:0.1.0}
@@ -133,13 +181,30 @@ services:
       start_period: 10s
     deploy:
       replicas: 1
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 128M
+        reservations:
+          cpus: '0.1'
+          memory: 32M
       restart_policy:
         condition: on-failure
         delay: 5s
         max_attempts: 5
         window: 120s
+      update_config:
+        parallelism: 1
+        delay: 5s
+        order: start-first
+        failure_action: rollback
+        monitor: 30s
 
 secrets:
+  db_root_password:
+    external: true
+  db_password:
+    external: true
   ssl_cert:
     file: ./nginx/ssl/server.crt
   ssl_key:
